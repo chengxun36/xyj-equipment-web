@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>軒轅劍裝備資料庫</title>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; margin: 24px; background: #f6f7f9; color: #1f2937; }
+    .container { max-width: 1200px; margin: 0 auto; }
+    .filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; background: #fff; padding: 16px; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); margin-bottom: 16px; }
+    input, select { padding: 8px 10px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 14px; }
+    .meta { margin-bottom: 12px; font-size: 14px; color: #4b5563; }
+    table { width: 100%; border-collapse: collapse; background: #fff; border-radius: 8px; overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+    th, td { padding: 10px 12px; border-bottom: 1px solid #e5e7eb; text-align: left; vertical-align: top; font-size: 14px; }
+    th { background: #f9fafb; font-weight: 600; }
+    .stat-tag { display: inline-block; background: #eef2ff; color: #3730a3; padding: 2px 7px; border-radius: 4px; margin: 2px 4px 2px 0; font-size: 12px; }
+    .drop-item { font-size: 13px; color: #374151; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>裝備查詢資料庫</h1>
+    <div class="filters">
+      <input id="keyword" type="text" placeholder="搜尋裝備、怪物或屬性..." />
+      <select id="mapFilter"><option value="">全部地圖</option></select>
+      <select id="slotFilter"><option value="">全部部位</option></select>
+      <select id="raceFilter"><option value="">全部種族</option></select>
+      <select id="jobFilter"><option value="">全部職業</option></select>
+      <select id="genderFilter"><option value="">全部性別</option></select>
+    </div>
+    <div id="count" class="meta">載入中...</div>
+    <table>
+      <thead>
+        <tr>
+          <th>裝備名稱</th>
+          <th>部位</th>
+          <th>限制（性別／種族／職業）</th>
+          <th>屬性</th>
+          <th>掉落來源</th>
+        </tr>
+      </thead>
+      <tbody id="tbody"></tbody>
+    </table>
+  </div>
+
+  <script>
+    let allItems = [];
+    const els = {
+      keyword: document.getElementById('keyword'),
+      map: document.getElementById('mapFilter'),
+      slot: document.getElementById('slotFilter'),
+      race: document.getElementById('raceFilter'),
+      job: document.getElementById('jobFilter'),
+      gender: document.getElementById('genderFilter'),
+      count: document.getElementById('count'),
+      tbody: document.getElementById('tbody')
+    };
+
+    function fillSelect(selectEl, values) {
+      [...values].sort().forEach(v => {
+        const opt = document.createElement('option');
+        opt.value = v;
+        opt.textContent = v;
+        selectEl.appendChild(opt);
+      });
+    }
+
+    function render() {
+      const kw = els.keyword.value.trim().toLowerCase();
+      const fMap = els.map.value;
+      const fSlot = els.slot.value;
+      const fRace = els.race.value;
+      const fJob = els.job.value;
+      const fGender = els.gender.value;
+
+      const filtered = allItems.filter(item => {
+        if (fSlot && item.slot !== fSlot) return false;
+        if (fGender && !(item.genders || []).includes(fGender)) return false;
+        if (fRace && !(item.races || []).includes(fRace)) return false;
+        if (fJob && !(item.jobs || []).includes(fJob)) return false;
+        if (fMap && !(item.drops || []).some(d => d.map === fMap)) return false;
+
+        if (kw) {
+          const statsText = Object.entries(item.stats || {}).map(([k, v]) => `${k} ${v}`).join(' ');
+          const dropsText = (item.drops || []).map(d => `${d.map} ${d.monster}`).join(' ');
+          const blob = `${item.name} ${item.slot} ${statsText} ${dropsText}`.toLowerCase();
+          if (!blob.includes(kw)) return false;
+        }
+        return true;
+      });
+
+      els.count.textContent = `顯示 ${filtered.length} / ${allItems.length} 筆裝備`;
+      els.tbody.innerHTML = filtered.map(item => {
+        const statsHtml = Object.entries(item.stats || {})
+          .filter(([, v]) => String(v).trim() !== '')
+          .map(([k, v]) => `<span class="stat-tag">${k}: ${v}</span>`)
+          .join('');
+        const dropsHtml = (item.drops || [])
+          .map(d => `<div class="drop-item">${d.map} - ${d.monster}</div>`)
+          .join('');
+        return `
+          <tr>
+            <td><strong>${item.name}</strong></td>
+            <td>${item.slot || ''}</td>
+            <td>
+              <div>性別：${(item.genders || []).join('、')}</div>
+              <div>種族：${(item.races || []).join('、')}</div>
+              <div>職業：${(item.jobs || []).join('、')}</div>
+            </td>
+            <td>${statsHtml}</td>
+            <td>${dropsHtml}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    fetch('./equipment.json')
+      .then(res => res.json())
+      .then(data => {
+        allItems = data;
+        const maps = new Set(), slots = new Set(), races = new Set(), jobs = new Set(), genders = new Set();
+        data.forEach(item => {
+          if (item.slot) slots.add(item.slot);
+          (item.genders || []).forEach(x => genders.add(x));
+          (item.races || []).forEach(x => races.add(x));
+          (item.jobs || []).forEach(x => jobs.add(x));
+          (item.drops || []).forEach(d => d.map && maps.add(d.map));
+        });
+        fillSelect(els.map, maps);
+        fillSelect(els.slot, slots);
+        fillSelect(els.race, races);
+        fillSelect(els.job, jobs);
+        fillSelect(els.gender, genders);
+        render();
+      });
+
+    Object.values(els).forEach(el => {
+      if (el.tagName === 'INPUT' || el.tagName === 'SELECT') {
+        el.addEventListener('input', render);
+        el.addEventListener('change', render);
+      }
+    });
+  </script>
+</body>
+</html>
