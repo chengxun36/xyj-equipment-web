@@ -238,8 +238,6 @@
         return;
       }
 
-      const genderText = (item.genders && item.genders.length) ? item.genders.join('、') : '無';
-      const raceText = (item.races && item.races.length) ? item.races.join('、') : '無';
       const jobText = (item.jobs && item.jobs.length) ? item.jobs.join('、') : '無';
 
       const statsEntries = Object.entries(item.stats || {})
@@ -256,7 +254,7 @@
 
       els.detailBox.innerHTML = `
         <div><strong>【${item.name || ''}】</strong>｜部位：${item.slot || '無'}</div>
-        <div>適用限制：性別 ${genderText}／種族 ${raceText}／職業 ${jobText}</div>
+        <div>適用限制：職業 ${jobText}</div>
         <div>完整數值：${statsText}</div>
         <div>掉落來源：${formatDropsDetail(item.drops)}</div>
       `;
@@ -348,3 +346,4 @@
   </script>
 </body>
 </html>
+   
